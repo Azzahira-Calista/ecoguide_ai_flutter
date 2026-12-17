@@ -2,11 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+	<key>NSCameraUsageDescription</key><string>Untuk memotret terumbu karang</string>
+	<key>NSPhotoLibraryUsageDescription</key><string>Untuk memilih foto terumbu karang</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
 	<true/>
-	<key>NSCameraUsageDescription</key>
+	<!-- <key>NSCameraUsageDescription</key> -->
 	<string>EcoGuide AI memerlukan akses kamera untuk mengambil foto terumbu karang guna analisis kesehatan.</string>
-	<key>NSPhotoLibraryUsageDescription</key>
+	<!-- <key>NSPhotoLibraryUsageDescription</key> -->
 	<string>EcoGuide AI memerlukan akses galeri foto untuk memilih foto terumbu karang yang akan dianalisis.</string>
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>

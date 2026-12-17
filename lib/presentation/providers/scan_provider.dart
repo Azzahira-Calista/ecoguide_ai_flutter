@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
+
+import '../../core/api/api_services.dart' show ApiException;
 import '../../data/models/coral_analysis_result.dart';
 import 'repository_providers.dart';
 
@@ -10,6 +12,7 @@ class ScanState {
   final int stageIndex;
   final String stageText;
   final String? error;
+  final int? errorStatusCode; // dari ApiException (422 = bukan terumbu karang)
   final CoralAnalysisResult? result;
   final bool forceFailure;
   final List<CoralAnalysisResult> savedHistory;
@@ -20,6 +23,7 @@ class ScanState {
     this.stageIndex = 0,
     this.stageText = 'Mempersiapkan citra terumbu karang…',
     this.error,
+    this.errorStatusCode,
     this.result,
     this.forceFailure = false,
     this.savedHistory = const [],
@@ -33,6 +37,7 @@ class ScanState {
     int? stageIndex,
     String? stageText,
     String? error,
+    int? errorStatusCode,
     CoralAnalysisResult? result,
     bool? forceFailure,
     List<CoralAnalysisResult>? savedHistory,
@@ -46,6 +51,8 @@ class ScanState {
       stageIndex: stageIndex ?? this.stageIndex,
       stageText: stageText ?? this.stageText,
       error: clearError ? null : (error ?? this.error),
+      errorStatusCode:
+          clearError ? null : (errorStatusCode ?? this.errorStatusCode),
       result: clearResult ? null : (result ?? this.result),
       forceFailure: forceFailure ?? this.forceFailure,
       savedHistory: savedHistory ?? this.savedHistory,
@@ -57,9 +64,10 @@ class ScanNotifier extends Notifier<ScanState> {
   final ImagePicker _picker = ImagePicker();
 
   static const List<String> _stages = [
-    'Meningkatkan kualitas gambar…',
-    'Mendeteksi karang & segmentasi polip…',
-    'Menghitung indeks kesehatan terumbu…',
+    'Memvalidasi foto terumbu karang…',
+    'Meningkatkan kualitas citra (CLAHE)…',
+    'Mengklasifikasikan kondisi karang…',
+    'Menghitung skor risiko pesisir…',
   ];
 
   @override
@@ -70,8 +78,7 @@ class ScanNotifier extends Notifier<ScanState> {
       final XFile? picked = await _picker.pickImage(
         source: source,
         maxWidth: 1600,
-        maxHeight: 1600,
-        imageQuality: 88,
+        imageQuality: 85,
       );
       if (picked != null) {
         state = state.copyWith(
@@ -102,7 +109,7 @@ class ScanNotifier extends Notifier<ScanState> {
 
   Future<CoralAnalysisResult?> analyzeImage() async {
     final path = state.imagePath;
-    if (path == null) return null;
+    if (path == null || state.isAnalyzing) return null;
 
     state = state.copyWith(
       isAnalyzing: true,
@@ -111,19 +118,20 @@ class ScanNotifier extends Notifier<ScanState> {
       stageText: _stages[0],
     );
 
-    // Multi-stage rotating text feedback
-    Timer? stageTimer;
+    // Teks tahap maju tiap 2 detik dan berhenti di tahap terakhir
     int currentStage = 0;
-    stageTimer = Timer.periodic(const Duration(milliseconds: 700), (timer) {
+    final stageTimer = Timer.periodic(const Duration(seconds: 2), (timer) {
       if (!state.isAnalyzing) {
         timer.cancel();
         return;
       }
-      currentStage = (currentStage + 1) % _stages.length;
-      state = state.copyWith(
-        stageIndex: currentStage,
-        stageText: _stages[currentStage],
-      );
+      if (currentStage < _stages.length - 1) {
+        currentStage++;
+        state = state.copyWith(
+          stageIndex: currentStage,
+          stageText: _stages[currentStage],
+        );
+      }
     });
 
     try {
@@ -140,6 +148,14 @@ class ScanNotifier extends Notifier<ScanState> {
         clearError: true,
       );
       return analysisResult;
+    } on ApiException catch (e) {
+      stageTimer.cancel();
+      state = state.copyWith(
+        isAnalyzing: false,
+        error: e.message,
+        errorStatusCode: e.statusCode,
+      );
+      return null;
     } catch (e) {
       stageTimer.cancel();
       state = state.copyWith(

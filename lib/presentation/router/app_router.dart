@@ -1,3 +1,4 @@
+import 'package:ecoguide_ai/presentation/pages/history/history_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../data/mock_data/dummy_analysis_generator.dart';
@@ -75,6 +76,11 @@ final appRouter = GoRouter(
               );
         return AnalysisResultPage(result: result);
       },
+    ),
+
+    GoRoute(
+      path: '/history',
+      builder: (context, state) => const HistoryPage(),
     ),
   ],
 );

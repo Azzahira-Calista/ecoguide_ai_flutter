@@ -215,7 +215,7 @@ class _HealthGaugeState extends State<HealthGauge>
                     ),
                     child: Icon(statusIcon, color: color, size: widget.size * 0.15),
                   ),
-                  const SizedBox(height: 4),
+                  // const SizedBox(height: 2),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.baseline,
@@ -224,7 +224,7 @@ class _HealthGaugeState extends State<HealthGauge>
                       Text(
                         currentVal.toStringAsFixed(1),
                         style: TextStyle(
-                          fontSize: widget.size * 0.22,
+                          fontSize: widget.size * 0.18,
                           fontWeight: FontWeight.w800,
                           color: Theme.of(context).colorScheme.onSurface,
                           letterSpacing: -1,
@@ -243,17 +243,17 @@ class _HealthGaugeState extends State<HealthGauge>
                   Text(
                     statusText,
                     style: TextStyle(
-                      fontSize: widget.size * 0.09,
+                      fontSize: widget.size * 0.08,
                       fontWeight: FontWeight.w700,
                       color: color,
                       letterSpacing: 0.5,
                     ),
                   ),
-                  const SizedBox(height: 2),
+                  // const SizedBox(height: 2),
                   Text(
                     widget.label,
                     style: TextStyle(
-                      fontSize: widget.size * 0.065,
+                      fontSize: widget.size * 0.04,
                       fontWeight: FontWeight.w500,
                       color: Theme.of(context).colorScheme.onSurface.withValues(alpha: 0.6),
                     ),

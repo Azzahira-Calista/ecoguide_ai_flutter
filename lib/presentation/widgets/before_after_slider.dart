@@ -1,16 +1,19 @@
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import '../../core/constants/app_colors.dart';
 import '../../core/utils/color_filter_utils.dart';
 
 class BeforeAfterSlider extends StatefulWidget {
   final String imagePath;
+  final Uint8List? enhancedBytes; 
   final double height;
   final double initialDividerPosition; // 0.0 to 1.0
 
   const BeforeAfterSlider({
     super.key,
     required this.imagePath,
+    this.enhancedBytes,
     this.height = 260.0,
     this.initialDividerPosition = 0.5,
   });
@@ -29,6 +32,16 @@ class _BeforeAfterSliderState extends State<BeforeAfterSlider> {
   }
 
   Widget _buildCoralImage({required bool isEnhanced, required double width}) {
+    if (isEnhanced && widget.enhancedBytes != null) {
+      return Image.memory(
+        widget.enhancedBytes!,
+        fit: BoxFit.cover,
+        width: width,
+        height: widget.height,
+        gaplessPlayback: true,
+      );
+    }
+    
     final file = File(widget.imagePath);
     final bool fileExists = file.existsSync();
 

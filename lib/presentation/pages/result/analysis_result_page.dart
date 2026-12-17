@@ -26,14 +26,102 @@ class AnalysisResultPage extends ConsumerStatefulWidget {
 class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
   bool _isSaved = false;
 
+    // Cegah duplikasi: catatan Gemini yang hanya mengulang info "data contoh"
+  bool _mentionsDummyData(String note) {
+    final n = note.toLowerCase();
+    return n.contains('data contoh') ||
+        n.contains('belum hasil pengukuran') ||
+        n.contains('dummy');
+  }
+
+    String _riskLabel(String? level) {
+    switch (level) {
+      case 'low':
+        return 'Rendah';
+      case 'moderate':
+        return 'Sedang';
+      case 'high':
+        return 'Tinggi';
+      default:
+        return 'Belum dapat ditentukan';
+    }
+  }
+
+  Widget _buildInsightCard(CoralAnalysisResult result, bool isDark) {
+    final subColor =
+        isDark ? AppColors.textSecondaryDark : AppColors.textSecondaryLight;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.surfaceDark : Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.tealPrimary.withValues(alpha: 0.2)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Risiko Pesisir: ${_riskLabel(result.riskLevel)}',
+            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800),
+          ),
+          if (result.mainStressor != null) ...[
+            const SizedBox(height: 4),
+            Text('Faktor paling berpengaruh: ${result.mainStressor}',
+                style: TextStyle(fontSize: 12, color: subColor)),
+          ],
+          if (result.riskExplanation != null) ...[
+            const SizedBox(height: 8),
+            Text(result.riskExplanation!,
+                style: TextStyle(fontSize: 13, height: 1.45, color: subColor)),
+          ],
+          if (result.recommendations.isNotEmpty) ...[
+            const SizedBox(height: 12),
+            const Text('Rekomendasi',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 6),
+            for (final r in result.recommendations)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const Text('• '),
+                    Expanded(
+                      child: Text(r,
+                          style: TextStyle(fontSize: 13, height: 1.4, color: subColor)),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+          if (result.usesDummyData) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Catatan: indikator lingkungan (suhu, kekeruhan, dll.) masih data contoh, bukan hasil pengukuran.',
+              style: TextStyle(
+                  fontSize: 11.5, fontStyle: FontStyle.italic, color: subColor),
+            ),
+          ],
+          if (result.aiNote != null &&
+              !(result.usesDummyData && _mentionsDummyData(result.aiNote!))) ...[
+            const SizedBox(height: 8),
+            Text(result.aiNote!, style: TextStyle(fontSize: 12, color: subColor)),
+          ],
+        ],
+      ),
+    );
+  }
+
   void _shareResult() {
     final text = 'Hasil Analisis Terumbu Karang EcoGuide AI (Pulau Pari):\n'
         '• Skor Kesehatan: ${widget.result.overallHealth}%\n'
         '• Status: ${widget.result.status}\n'
         '• Tutupan Karang Sehat: ${widget.result.healthyPercentage}%\n'
         '• Pemutihan (Bleaching): ${widget.result.bleachingPercentage}%\n'
-        '• Karang Mati/Alga: ${widget.result.deadCoralPercentage}%\n'
+        '• Skor Risiko Pesisir: ${widget.result.riskScore?.toStringAsFixed(1) ?? "-"}\n'
         '• Tingkat Keyakinan AI: ${widget.result.aiConfidence}%\n'
+        
         'Platform Tata Kelola Wisata Bahari Pulau Pari.';
 
     try {
@@ -72,6 +160,7 @@ class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
     final result = widget.result;
     final status = CoralHealthStatus.fromHealthScore(result.overallHealth);
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final isRemote = result.imagePath.startsWith('http');
 
     return Scaffold(
       appBar: AppBar(
@@ -80,6 +169,7 @@ class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
           style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
         ),
         actions: [
+          if (!isRemote)
           IconButton(
             tooltip: _isSaved ? 'Tersimpan' : 'Simpan ke Riwayat',
             icon: Icon(
@@ -167,15 +257,16 @@ class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      const Text(
-                        'Restorasi Citra AI (Sebelum & Sesudah)',
-                        style: TextStyle(
+                      Text(
+                        isRemote ? 'Foto Asli' : 'Peningkatan Kontras (CLAHE)',
+                        style: const TextStyle(
                           fontSize: 14.5,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
-                      Text(
-                        'Geser garis divider',
+                      if (!isRemote)
+                        Text(
+                          'Geser garis divider',
                         style: TextStyle(
                           fontSize: 11.5,
                           color: isDark
@@ -186,10 +277,27 @@ class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  BeforeAfterSlider(
-                    imagePath: result.imagePath,
-                    height: 240,
-                  ),
+                  isRemote
+                      ? ClipRRect(
+                          borderRadius: BorderRadius.circular(20),
+                          child: Image.network(
+                            result.imagePath,
+                            height: 240,
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, __, ___) => Container(
+                              height: 240,
+                              color: Colors.black12,
+                              alignment: Alignment.center,
+                              child: const Icon(Icons.broken_image_outlined),
+                            ),
+                          ),
+                        )
+                      : BeforeAfterSlider(
+                          imagePath: result.imagePath,
+                          enhancedBytes: result.enhancedImage,
+                          height: 240,
+                        ),
                 ],
               ),
 
@@ -197,7 +305,7 @@ class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
 
               // 3. Breakdown Cards (Healthy %, Bleaching %, Dead Coral %, AI Confidence)
               Text(
-                'Rincian Segmentasi AI',
+                'Probabilitas Klasifikasi AI',
                 style: TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
@@ -210,7 +318,7 @@ class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
                 children: [
                   Expanded(
                     child: _buildMetricCard(
-                      title: 'Karang Sehat',
+                      title: 'Probabilitas Sehat',
                       value: '${result.healthyPercentage}%',
                       color: AppColors.riskLow,
                       icon: Icons.eco_rounded,
@@ -220,7 +328,7 @@ class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: _buildMetricCard(
-                      title: 'Bleaching',
+                      title: 'Probabilitas Bleaching',
                       value: '${result.bleachingPercentage}%',
                       color: AppColors.riskMedium,
                       icon: Icons.wb_sunny_rounded,
@@ -234,17 +342,19 @@ class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
                 children: [
                   Expanded(
                     child: _buildMetricCard(
-                      title: 'Karang Mati / Alga',
-                      value: '${result.deadCoralPercentage}%',
+                      title: 'Skor Risiko Pesisir',
+                      value: result.riskScore == null
+                          ? '-'
+                          : '${result.riskScore!.toStringAsFixed(1)}',
                       color: AppColors.riskCritical,
-                      icon: Icons.cancel_rounded,
+                      icon: Icons.warning_amber_rounded,
                       isDark: isDark,
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: _buildMetricCard(
-                      title: 'Akurasi Model AI',
+                      title: 'Keyakinan Model',
                       value: '${result.aiConfidence}%',
                       color: AppColors.tealPrimary,
                       icon: Icons.psychology_rounded,
@@ -305,7 +415,10 @@ class _AnalysisResultPageState extends ConsumerState<AnalysisResultPage> {
                   ],
                 ),
               ),
-
+              if (result.riskExplanation != null || result.recommendations.isNotEmpty) ...[
+                const SizedBox(height: 16),
+                _buildInsightCard(result, isDark),
+              ],
               const SizedBox(height: 24),
 
               // 5. Button "Lihat Rekomendasi Lokasi" -> Goes to Rekomendasi Tab

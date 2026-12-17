@@ -7,7 +7,7 @@ class AppConstants {
   static const String appTagline =
       'Platform Tata Kelola Wisata Bahari & Risiko Karang';
   static const String appLocation = 'Pulau Pari, Kepulauan Seribu';
-  static const String appPrinciple = 'Cegah – Pantau – Evaluasi – Tingkatkan';
+  static const String appPrinciple = 'Cegah - Pantau - Evaluasi - Tingkatkan';
 
   // Pulau Pari coordinates
   static const LatLng pulauPariCenter = LatLng(-5.8667, 106.6167);

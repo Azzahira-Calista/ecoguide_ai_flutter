@@ -1,21 +1,23 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../core/api/api_services.dart';
 import '../../data/repositories/coral_repository.dart';
-import '../../data/repositories/mock_coral_repository.dart';
+import '../../data/repositories/http_coral_repository.dart';
 import '../../data/repositories/mock_recommendation_repository.dart';
 import '../../data/repositories/mock_zone_repository.dart';
 import '../../data/repositories/recommendation_repository.dart';
 import '../../data/repositories/zone_repository.dart';
 
 /// Dependency injection providers for Repositories.
-/// In the future, replacing `Mock*Repository` with `Http*Repository`
-/// will seamlessly transition the app to live backend APIs without altering any UI.
 
 final zoneRepositoryProvider = Provider<ZoneRepository>((ref) {
   return MockZoneRepository();
 });
 
+final apiServiceProvider = Provider<ApiService>((ref) => ApiService());
+
 final coralRepositoryProvider = Provider<CoralRepository>((ref) {
-  return MockCoralRepository();
+  return HttpCoralRepository(ref.watch(apiServiceProvider));
 });
 
 final recommendationRepositoryProvider = Provider<RecommendationRepository>((ref) {
